@@ -97,7 +97,8 @@ final class ClipStore: ObservableObject {
                 kind: .image, key: key,
                 label: "Image",
                 detail: "\(width)×\(height) · \(Self.formatBytes(png.count))",
-                blob: blob, thumb: thumb, sourceApp: source
+                blob: blob, thumb: thumb, sourceApp: source,
+                bytes: png.count + (thumb.map { blobs.size(of: $0) } ?? 0)
             ))
             save()
 
@@ -128,7 +129,8 @@ final class ClipStore: ObservableObject {
                 kind: .design, key: key,
                 label: "Figma layers",
                 detail: Self.formatBytes(snapshot.byteCount),
-                blob: blob, thumb: thumb, sourceApp: source
+                blob: blob, thumb: thumb, sourceApp: source,
+                bytes: data.count + (thumb.map { blobs.size(of: $0) } ?? 0)
             ))
             save()
         }
@@ -190,6 +192,9 @@ final class ClipStore: ObservableObject {
         history.remove(item.id)
         save()
     }
+
+    /// Human-readable size of everything saved, shown in the footer.
+    var storageSummary: String { Self.formatBytes(history.totalBytes) }
 
     func clearUnpinned() {
         history.clearUnpinned()
@@ -260,6 +265,9 @@ final class ClipStore: ObservableObject {
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder.iso.decode(ClipHistory.self, from: data) else { return }
         history = decoded
+        history.backfillBytes { [blobs] in blobs.size(of: $0) }
+        history.trimBytes()
+        save()
     }
 
     private func save() {

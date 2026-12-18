@@ -12,6 +12,8 @@ public struct ClipHistory: Codable, Equatable {
     public var maxUnpinned = 500
     /// Limit for unpinned images, files, and design snapshots (they are heavier).
     public var maxUnpinnedMedia = 50
+    /// Cap on disk space used by unpinned images and snapshots. Oldest go first.
+    public var maxUnpinnedBytes = 200 * 1024 * 1024
     public var frequentThreshold = 3
     public var frequentLimit = 5
     public var maxTextLength = 100_000
@@ -72,7 +74,31 @@ public struct ClipHistory: Codable, Equatable {
     private mutating func trimOldest() {
         trim(limit: maxUnpinned) { $0.kind.isTextLike }
         trim(limit: maxUnpinnedMedia) { !$0.kind.isTextLike }
+        trimBytes()
     }
+
+    /// Drops the oldest unpinned items until their blobs fit under `maxUnpinnedBytes`.
+    /// The newest item is always kept, even if it alone is over the cap.
+    public mutating func trimBytes() {
+        var total = items.reduce(0) { $0 + ($1.pinned ? 0 : $1.bytes) }
+        guard total > maxUnpinnedBytes else { return }
+        let oldestFirst = items.filter { !$0.pinned && $0.bytes > 0 }.sorted { $0.lastCopiedAt < $1.lastCopiedAt }
+        var doomed = Set<UUID>()
+        for item in oldestFirst.dropLast() where total > maxUnpinnedBytes {
+            doomed.insert(item.id)
+            total -= item.bytes
+        }
+        items.removeAll { doomed.contains($0.id) }
+    }
+
+    /// Fills in sizes for items saved before sizes were tracked.
+    public mutating func backfillBytes(_ size: (String) -> Int) {
+        for i in items.indices where items[i].bytes == 0 {
+            items[i].bytes = [items[i].blob, items[i].thumb].compactMap { $0 }.reduce(0) { $0 + size($1) }
+        }
+    }
+
+    public var totalBytes: Int { items.reduce(0) { $0 + $1.bytes } }
 
     private mutating func trim(limit: Int, group: (ClipItem) -> Bool) {
         let unpinned = items.filter { !$0.pinned && group($0) }

@@ -5,7 +5,6 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/ctrl-see/kabekcljkjjfklpcommkbnnpochlinjf"><img alt="Chrome Web Store" src="https://img.shields.io/badge/CHROME-GET%20IT%20ON%20THE%20STORE-191b18?style=for-the-badge&labelColor=fc6039"></a>
   <a href="#mac"><img alt="macOS 13+" src="https://img.shields.io/badge/MAC-MENU%20BAR%20APP-191b18?style=for-the-badge&labelColor=fc6039"></a>
-  <img alt="Local only" src="https://img.shields.io/badge/DATA-STAYS%20ON%20YOUR%20DEVICE-191b18?style=for-the-badge&labelColor=e4e5dc">
 </p>
 
 I copy the same five things all day: an email address, a link, the one sentence I keep re-pasting. Then I copy something else and the first thing is gone. CtrlSee keeps all of it. Everything you copy gets saved, and the stuff you copy over and over floats to the top.
@@ -14,7 +13,7 @@ It started as a Chrome extension. Now there's a Mac app too, so it works outside
 
 <br>
 
-## Pick your flavor
+## Pick your preference
 
 <table>
 <tr>
