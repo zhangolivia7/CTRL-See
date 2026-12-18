@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Mockup of the CtrlSee popup showing frequent and recent clips">
+  <rect x="0.5" y="0.5" width="399" height="559" fill="#f9f8f3" stroke="#191b18"/>
+  <g font-family="'Helvetica Neue', Arial, sans-serif" fill="#191b18">
+    <!-- header -->
+    <rect x="14" y="16" width="36" height="36" fill="#191b18"/>
+    <g transform="translate(20.5 22.5) scale(.82)" fill="none" stroke="#f9f8f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3h12A2.5 2.5 0 0 1 25 5.5v12a2.5 2.5 0 0 1-2.5 2.5H21" opacity=".64"/>
+      <rect x="3" y="8" width="17" height="17" rx="3.5"/><path d="M15 13v2a2 2 0 0 1-2 2H8m2-2-2 2 2 2"/>
+    </g>
+    <text x="60" y="45" font-size="29" font-weight="900" letter-spacing="-2">CtrlSee</text>
+    <text x="386" y="40" font-size="13" font-weight="600" fill="#505050" text-anchor="end">Clipboard history</text>
+    <rect x="14.5" y="64.5" width="274" height="40" fill="#efefe7" stroke="#191b18"/>
+    <circle cx="32" cy="83" r="5" fill="none" stroke="#191b18" stroke-width="1.6"/><path d="m36 87 4 4" stroke="#191b18" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="48" y="89" font-size="13" fill="#6a6a6a">Find a clip…</text>
+    <rect x="294.5" y="64.5" width="91" height="40" fill="#f9f8f3" stroke="#191b18"/>
+    <text x="304" y="89" font-size="13" font-weight="600">All types</text>
+    <path d="m366 82 4 4 4-4" fill="none" stroke="#191b18" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect y="116" width="400" height="1"/>
+
+    <!-- frequent -->
+    <text x="14" y="148" font-size="19" font-weight="900" letter-spacing="-1">Frequent</text>
+    <rect x="16" y="164" width="181" height="44" fill="#191b18"/>
+    <rect x="14.5" y="162.5" width="181" height="44" fill="#fc6039" stroke="#191b18"/>
+    <text x="24" y="181" font-size="13" font-weight="700">hello@ctrlsee.app</text>
+    <text x="24" y="198" font-size="12" fill="#3a2a22">12 copies</text>
+    <rect x="207.5" y="164" width="181" height="44" fill="#191b18"/>
+    <rect x="205.5" y="162.5" width="181" height="44" fill="#e4e5dc" stroke="#191b18"/>
+    <text x="216" y="181" font-size="13" font-weight="700">ctrlsee.app/notes</text>
+    <text x="216" y="198" font-size="12" fill="#505050">8 copies</text>
+
+    <!-- recent -->
+    <text x="14" y="248" font-size="19" font-weight="900" letter-spacing="-1">Recent</text>
+    <text x="386" y="246" font-size="13" font-weight="600" fill="#505050" text-anchor="end">4 clips</text>
+    <rect x="14" y="258" width="372" height="1"/>
+
+    <rect x="14.5" y="270.5" width="371" height="52" fill="#f0efe8" stroke="#191b18"/>
+    <rect x="14" y="271" width="3" height="52" fill="#fc6039"/>
+    <rect x="26.5" y="278.5" width="45" height="36" fill="#eeeee6" stroke="#c4c5bb"/>
+    <path d="M36 304c6-16 20-16 26 0" fill="none" stroke="#191b18" stroke-width="3" stroke-linecap="round"/>
+    <text x="82" y="293" font-size="13" font-weight="700">Loop mark.svg</text>
+    <text x="82" y="309" font-size="12" fill="#505050">Figma · 12s ago</text>
+
+    <rect x="14.5" y="329.5" width="371" height="52" fill="#fffefa" stroke="#d4d5cb"/>
+    <rect x="26.5" y="337.5" width="45" height="36" fill="#eeeee6" stroke="#c4c5bb"/>
+    <rect x="30" y="341" width="38" height="29" fill="#fc6039"/><path d="M30 366c10-8 18-2 38-8v12H30z" fill="#191b18"/>
+    <text x="82" y="352" font-size="13" font-weight="700">Paper horizon.png</text>
+    <text x="82" y="368" font-size="12" fill="#505050">Preview · 5m ago · ×2</text>
+
+    <rect x="14.5" y="388.5" width="371" height="52" fill="#fffefa" stroke="#d4d5cb"/>
+    <rect x="26.5" y="396.5" width="45" height="36" fill="#eeeee6" stroke="#c4c5bb"/>
+    <text x="49" y="420" font-size="15" font-weight="500" text-anchor="middle">Aa</text>
+    <text x="82" y="411" font-size="13" font-weight="700">Keep the first launch quiet.</text>
+    <text x="82" y="427" font-size="12" fill="#505050">Notes · 22m ago</text>
+
+    <rect x="14.5" y="447.5" width="371" height="52" fill="#fffefa" stroke="#d4d5cb"/>
+    <rect x="26.5" y="455.5" width="45" height="36" fill="#eeeee6" stroke="#c4c5bb"/>
+    <path d="M40 461h14l7 7v18H40z" fill="#fff" stroke="#191b18" stroke-width="1.4"/>
+    <text x="82" y="470" font-size="13" font-weight="700">Release notes.pdf</text>
+    <text x="82" y="486" font-size="12" fill="#505050">PDF · 1.2 MB · Finder · 54m ago</text>
+
+    <!-- footer -->
+    <rect y="520" width="400" height="40" fill="#191b18"/>
+    <g fill="#f9f8f3" font-size="12" font-weight="600">
+      <text x="14" y="544">Clear history</text>
+      <text x="236" y="544">Launch at login</text>
+      <text x="358" y="544">Quit</text>
+    </g>
+    <rect x="219" y="535" width="10" height="10" fill="none" stroke="#f9f8f3" stroke-width="1.4"/>
+  </g>
+</svg>

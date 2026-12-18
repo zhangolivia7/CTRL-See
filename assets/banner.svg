@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-label="CtrlSee: everything you copy, one click away">
+  <defs>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="0.9" fill="#191b18" opacity=".22"/></pattern>
+    <radialGradient id="warm" cx="100%" cy="110%" r="70%"><stop offset="0" stop-color="#e4a184"/><stop offset="1" stop-color="#e4a184" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sage" cx="0%" cy="110%" r="70%"><stop offset="0" stop-color="#9da89b"/><stop offset="1" stop-color="#9da89b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="340" fill="#dcddd3"/>
+  <rect width="1200" height="340" fill="url(#warm)"/>
+  <rect width="1200" height="340" fill="url(#sage)"/>
+  <rect width="1200" height="340" fill="url(#dots)"/>
+  <rect x="1" y="1" width="1198" height="338" fill="none" stroke="#191b18" stroke-width="2"/>
+
+  <!-- logo tile -->
+  <rect x="86" y="76" width="132" height="132" fill="#191b18"/>
+  <g transform="translate(110 100) scale(3.43)" fill="none" stroke="#f9f8f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3h12A2.5 2.5 0 0 1 25 5.5v12a2.5 2.5 0 0 1-2.5 2.5H21" opacity=".64"/>
+    <rect x="3" y="8" width="17" height="17" rx="3.5"/>
+    <path d="M15 13v2a2 2 0 0 1-2 2H8m2-2-2 2 2 2"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="252" y="196" font-family="'Helvetica Neue', 'Arial Black', Arial, sans-serif" font-size="128" font-weight="900" letter-spacing="-5" fill="#191b18">CtrlSee</text>
+
+  <!-- tagline sticker -->
+  <rect x="92" y="248" width="592" height="52" fill="#191b18"/>
+  <rect x="86" y="242" width="592" height="52" fill="#fc6039" stroke="#191b18" stroke-width="2"/>
+  <text x="108" y="277" font-family="'Helvetica Neue', Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="-.5" fill="#191b18">Everything you copy. One click away.</text>
+
+  <!-- floating clip cards -->
+  <g transform="rotate(4 980 120)">
+    <rect x="918" y="64" width="210" height="64" fill="#191b18"/>
+    <rect x="912" y="58" width="210" height="64" fill="#e4e5dc" stroke="#191b18" stroke-width="2"/>
+    <text x="928" y="86" font-family="'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="800" fill="#191b18">hello@ctrlsee.app</text>
+    <text x="928" y="108" font-family="'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#505050">12 copies</text>
+  </g>
+  <g transform="rotate(-3 990 240)">
+    <rect x="886" y="192" width="250" height="64" fill="#191b18"/>
+    <rect x="880" y="186" width="250" height="64" fill="#fffefa" stroke="#191b18" stroke-width="2"/>
+    <rect x="880" y="186" width="5" height="64" fill="#fc6039"/>
+    <text x="900" y="214" font-family="'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="800" fill="#191b18">Figma layers</text>
+    <text x="900" y="236" font-family="'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#505050">Figma · 2m ago</text>
+  </g>
+</svg>
