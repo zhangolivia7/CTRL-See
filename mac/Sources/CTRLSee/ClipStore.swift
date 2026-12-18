@@ -1,6 +1,8 @@
 import AppKit
 import CTRLSeeCore
+import QuickLookThumbnailing
 import ServiceManagement
+import UniformTypeIdentifiers
 
 /// Watches the system pasteboard and owns the saved history.
 @MainActor
@@ -9,6 +11,8 @@ final class ClipStore: ObservableObject {
 
     @Published private(set) var history = ClipHistory()
     @Published var launchAtLogin: Bool = (SMAppService.mainApp.status == .enabled)
+
+    let blobs: BlobStore
 
     private let pasteboard = NSPasteboard.general
     private var lastChangeCount: Int
@@ -31,10 +35,20 @@ final class ClipStore: ObservableObject {
     ]
 
     private init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = support.appendingPathComponent("CTRL-See", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // CTRLSEE_DATA_DIR lets tests run against a throwaway folder instead of real history.
+        let dir: URL
+        if let override = ProcessInfo.processInfo.environment["CTRLSEE_DATA_DIR"], !override.isEmpty {
+            dir = URL(fileURLWithPath: override, isDirectory: true)
+        } else {
+            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            dir = support.appendingPathComponent("CTRL-See", isDirectory: true)
+        }
+        try? FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         fileURL = dir.appendingPathComponent("history.json")
+        blobs = BlobStore(directory: dir.appendingPathComponent("blobs", isDirectory: true))
         lastChangeCount = pasteboard.changeCount
         load()
     }
@@ -65,8 +79,57 @@ final class ClipStore: ObservableObject {
             return
         }
 
-        guard let text = pasteboard.string(forType: .string) else { return }
-        if history.record(text, sourceApp: front?.localizedName) {
+        guard let capture = PasteboardReader.read(pasteboard) else { return }
+        handle(capture, source: front?.localizedName)
+    }
+
+    private func handle(_ capture: Capture, source: String?) {
+        switch capture {
+        case .text(let text):
+            if history.record(text, sourceApp: source) { save() }
+
+        case .image(let png, let width, let height):
+            let key = "img:" + sha256Hex(png)
+            if history.bump(key: key, sourceApp: source) { save(); return }
+            guard let blob = try? blobs.write(png, ext: "png") else { return }
+            let thumb = ImageTools.thumbnailPNG(from: png).flatMap { try? blobs.write($0, ext: "png") }
+            history.add(ClipItem(
+                kind: .image, key: key,
+                label: "Image",
+                detail: "\(width)×\(height) · \(Self.formatBytes(png.count))",
+                blob: blob, thumb: thumb, sourceApp: source
+            ))
+            save()
+
+        case .files(let urls):
+            let paths = urls.map(\.path)
+            let key = "files:" + paths.joined(separator: "\n")
+            if history.bump(key: key, sourceApp: source) { save(); return }
+            let names = urls.map(\.lastPathComponent)
+            let item = ClipItem(
+                kind: .files, key: key,
+                text: names.joined(separator: "\n"),
+                label: urls.count == 1 ? names[0] : "\(urls.count) files",
+                detail: Self.describeFiles(urls),
+                paths: paths, sourceApp: source
+            )
+            history.add(item)
+            save()
+            attachThumbnail(for: urls[0], to: item.id)
+
+        case .design(let snapshot, let key, let preview):
+            if history.bump(key: key, sourceApp: source) { save(); return }
+            guard let data = try? snapshot.encoded(),
+                  let blob = try? blobs.write(data, ext: "plist") else { return }
+            let thumb = preview
+                .flatMap { ImageTools.thumbnailPNG(from: $0) }
+                .flatMap { try? blobs.write($0, ext: "png") }
+            history.add(ClipItem(
+                kind: .design, key: key,
+                label: "Figma layers",
+                detail: Self.formatBytes(snapshot.byteCount),
+                blob: blob, thumb: thumb, sourceApp: source
+            ))
             save()
         }
     }
@@ -74,10 +137,48 @@ final class ClipStore: ObservableObject {
     // MARK: - Actions
 
     /// Puts an item back on the clipboard without re-recording it as a new copy.
-    func copy(_ item: ClipItem) {
-        pasteboard.clearContents()
-        pasteboard.setString(item.text, forType: .string)
+    /// Returns false (and leaves the clipboard alone) if its content is gone.
+    @discardableResult
+    func copy(_ item: ClipItem) -> Bool {
+        switch item.kind {
+        case .text:
+            pasteboard.clearContents()
+            pasteboard.setString(item.text, forType: .string)
+
+        case .vector:
+            pasteboard.clearContents()
+            pasteboard.setString(item.text, forType: .string)
+            pasteboard.setData(Data(item.text.utf8), forType: PasteboardReader.svgType)
+
+        case .image:
+            guard let name = item.blob, let png = blobs.read(name) else { return false }
+            pasteboard.clearContents()
+            pasteboard.setData(png, forType: .png)
+            if let tiff = NSImage(data: png)?.tiffRepresentation {
+                pasteboard.setData(tiff, forType: .tiff)
+            }
+
+        case .files:
+            let urls = (item.paths ?? [])
+                .filter { FileManager.default.fileExists(atPath: $0) }
+                .map { URL(fileURLWithPath: $0) as NSURL }
+            guard !urls.isEmpty else { return false }
+            pasteboard.clearContents()
+            pasteboard.writeObjects(urls)
+
+        case .design:
+            guard let name = item.blob, let data = blobs.read(name),
+                  let snapshot = try? PasteboardSnapshot.decode(data) else { return false }
+            let restored: [NSPasteboardItem] = snapshot.items.map { entry in
+                let pbItem = NSPasteboardItem()
+                for (type, bytes) in entry { pbItem.setData(bytes, forType: NSPasteboard.PasteboardType(type)) }
+                return pbItem
+            }
+            pasteboard.clearContents()
+            pasteboard.writeObjects(restored)
+        }
         lastChangeCount = pasteboard.changeCount
+        return true
     }
 
     func togglePin(_ item: ClipItem) {
@@ -108,6 +209,51 @@ final class ClipStore: ObservableObject {
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
     }
 
+    // MARK: - Files
+
+    /// QuickLook makes a real frame preview for videos and a page preview for documents.
+    private func attachThumbnail(for url: URL, to id: UUID) {
+        Task { @MainActor in
+            let request = QLThumbnailGenerator.Request(
+                fileAt: url, size: CGSize(width: 240, height: 240),
+                scale: 2, representationTypes: .thumbnail
+            )
+            guard let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request),
+                  let png = NSBitmapImageRep(cgImage: rep.cgImage).representation(using: .png, properties: [:]),
+                  let name = try? blobs.write(png, ext: "png") else { return }
+            history.setThumb(name, for: id)
+            save()
+        }
+    }
+
+    private static func describeFiles(_ urls: [URL]) -> String {
+        var total = 0
+        for url in urls {
+            total += (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }
+        let size = total > 0 ? formatBytes(total) : nil
+
+        let kind: String
+        if urls.count > 1 {
+            kind = "Files"
+        } else {
+            let url = urls[0]
+            let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            let type = UTType(filenameExtension: url.pathExtension)
+            if isFolder { kind = "Folder" }
+            else if type?.conforms(to: .movie) == true { kind = "Video" }
+            else if type?.conforms(to: .image) == true { kind = "Image file" }
+            else if type?.conforms(to: .audio) == true { kind = "Audio" }
+            else if type?.conforms(to: .pdf) == true { kind = "PDF" }
+            else { kind = "File" }
+        }
+        return [kind, size].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func formatBytes(_ count: Int) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .file)
+    }
+
     // MARK: - Persistence
 
     private func load() {
@@ -121,6 +267,8 @@ final class ClipStore: ObservableObject {
         try? data.write(to: fileURL, options: .atomic)
         // History can contain private text, so keep the file readable only by the user.
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        // Drop image/snapshot files that no saved item refers to anymore.
+        blobs.prune(keeping: history.referencedBlobs)
     }
 }
 

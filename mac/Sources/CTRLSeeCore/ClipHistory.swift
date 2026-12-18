@@ -2,16 +2,20 @@ import Foundation
 
 /// Pure clipboard-history logic (no AppKit), so it can be unit tested.
 ///
-/// The "smart" part: copying the same text repeatedly bumps its `copyCount`.
+/// The "smart" part: copying the same thing repeatedly bumps its `copyCount`.
 /// Anything copied `frequentThreshold` or more times is surfaced in a
 /// "Frequent" section automatically, with no manual pinning needed.
 public struct ClipHistory: Codable, Equatable {
     public private(set) var items: [ClipItem] = []
 
+    /// Limit for unpinned text and vector items.
     public var maxUnpinned = 500
+    /// Limit for unpinned images, files, and design snapshots (they are heavier).
+    public var maxUnpinnedMedia = 50
     public var frequentThreshold = 3
     public var frequentLimit = 5
     public var maxTextLength = 100_000
+    public var maxVectorLength = 1_000_000
 
     public init(items: [ClipItem] = []) {
         self.items = items
@@ -21,28 +25,59 @@ public struct ClipHistory: Codable, Equatable {
 
     // MARK: - Recording
 
-    /// Records a copy. Returns false if the text was ignored (empty, too long, or sensitive).
+    /// Records copied text (SVG source is detected and stored as a vector).
+    /// Returns false if the text was ignored (empty, too long, or sensitive).
     @discardableResult
     public mutating func record(_ rawText: String, sourceApp: String? = nil, now: Date = Date()) -> Bool {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, text.count <= maxTextLength else { return false }
+        guard !text.isEmpty else { return false }
+        let isVector = VectorDetector.looksLikeSVG(text)
+        guard text.count <= (isVector ? maxVectorLength : maxTextLength) else { return false }
         guard !SensitiveFilter.looksSensitive(text) else { return false }
 
-        if let index = items.firstIndex(where: { $0.text == text }) {
-            items[index].copyCount += 1
-            items[index].lastCopiedAt = now
-            if let sourceApp { items[index].sourceApp = sourceApp }
-        } else {
-            items.append(ClipItem(text: text, createdAt: now, lastCopiedAt: now, sourceApp: sourceApp))
-            trimOldest()
-        }
+        if bump(key: text, sourceApp: sourceApp, now: now) { return true }
+        items.append(ClipItem(
+            kind: isVector ? .vector : .text,
+            text: text,
+            label: isVector ? "SVG" : nil,
+            createdAt: now,
+            lastCopiedAt: now,
+            sourceApp: sourceApp
+        ))
+        trimOldest()
         return true
     }
 
+    /// Adds a prebuilt item (images, files, design snapshots).
+    public mutating func add(_ item: ClipItem) {
+        items.append(item)
+        trimOldest()
+    }
+
+    /// If an item with this key exists, counts it as copied again and returns true.
+    @discardableResult
+    public mutating func bump(key: String, sourceApp: String? = nil, now: Date = Date()) -> Bool {
+        guard let index = items.firstIndex(where: { $0.key == key }) else { return false }
+        items[index].copyCount += 1
+        items[index].lastCopiedAt = now
+        if let sourceApp { items[index].sourceApp = sourceApp }
+        return true
+    }
+
+    public mutating func setThumb(_ name: String, for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].thumb = name
+    }
+
     private mutating func trimOldest() {
-        let unpinned = items.filter { !$0.pinned }
-        guard unpinned.count > maxUnpinned else { return }
-        let overflow = unpinned.count - maxUnpinned
+        trim(limit: maxUnpinned) { $0.kind.isTextLike }
+        trim(limit: maxUnpinnedMedia) { !$0.kind.isTextLike }
+    }
+
+    private mutating func trim(limit: Int, group: (ClipItem) -> Bool) {
+        let unpinned = items.filter { !$0.pinned && group($0) }
+        guard unpinned.count > limit else { return }
+        let overflow = unpinned.count - limit
         let doomed = Set(unpinned.sorted { $0.lastCopiedAt < $1.lastCopiedAt }.prefix(overflow).map(\.id))
         items.removeAll { doomed.contains($0.id) }
     }
@@ -87,15 +122,30 @@ public struct ClipHistory: Codable, Equatable {
     }
 
     /// Flat search results: pinned first, then most recent. Case- and diacritic-insensitive.
+    /// Matches the text, and for images/files/designs also the title (e.g. "image", a file name).
     public func search(_ query: String) -> [ClipItem] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         let matches = items.filter {
-            $0.text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            $0.text.range(of: needle, options: options) != nil
+                || ($0.label?.range(of: needle, options: options) != nil)
         }
         return matches.sorted {
             if $0.pinned != $1.pinned { return $0.pinned }
             return $0.lastCopiedAt > $1.lastCopiedAt
         }
+    }
+
+    /// A copy of this history containing only the given kinds (for the filter bar).
+    public func filtered(_ kinds: Set<ClipKind>) -> ClipHistory {
+        var copy = self
+        copy.items = items.filter { kinds.contains($0.kind) }
+        return copy
+    }
+
+    /// Blob-store files that saved items still need. Everything else can be deleted.
+    public var referencedBlobs: Set<String> {
+        Set(items.flatMap { [$0.blob, $0.thumb].compactMap { $0 } })
     }
 }
