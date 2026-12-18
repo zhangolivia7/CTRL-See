@@ -8,9 +8,11 @@ struct CTRLSeeApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("CTRL-See", systemImage: "doc.on.clipboard") {
+        MenuBarExtra {
             ContentView()
                 .environmentObject(ClipStore.shared)
+        } label: {
+            Image(nsImage: MenuBarGlyph.image)
         }
         .menuBarExtraStyle(.window)
     }
