@@ -161,3 +161,45 @@ final class BlobStoreTests: XCTestCase {
                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
 }
+
+final class StorageCapTests: XCTestCase {
+    private func image(_ bytes: Int, age: TimeInterval, pinned: Bool = false) -> ClipItem {
+        ClipItem(kind: .image, label: "Image", pinned: pinned, bytes: bytes)
+            .withDate(Date(timeIntervalSince1970: age))
+    }
+
+    func testOldestUnpinnedImagesDropFirstWhenOverCap() {
+        var history = ClipHistory()
+        history.maxUnpinnedBytes = 100
+        history.add(image(60, age: 1))
+        history.add(image(60, age: 2))
+        history.add(image(60, age: 3))
+        XCTAssertEqual(history.items.map(\.bytes), [60])
+        XCTAssertEqual(history.items.first?.lastCopiedAt, Date(timeIntervalSince1970: 3))
+    }
+
+    func testPinnedItemsAreNeverDroppedByTheCap() {
+        var history = ClipHistory()
+        history.maxUnpinnedBytes = 10
+        history.add(image(500, age: 1, pinned: true))
+        history.add(image(5, age: 2))
+        history.add(image(5, age: 3))
+        XCTAssertEqual(history.items.count, 3)
+    }
+
+    func testNewestItemSurvivesEvenIfItAloneIsOverTheCap() {
+        var history = ClipHistory()
+        history.maxUnpinnedBytes = 10
+        history.add(image(500, age: 1))
+        XCTAssertEqual(history.items.count, 1)
+    }
+}
+
+private extension ClipItem {
+    func withDate(_ date: Date) -> ClipItem {
+        var copy = self
+        copy.createdAt = date
+        copy.lastCopiedAt = date
+        return copy
+    }
+}

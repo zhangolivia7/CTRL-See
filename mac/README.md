@@ -4,7 +4,7 @@ A menu bar clipboard history app. It listens for everything you copy, keeps it o
 
 ## What it does
 
-- **Always listening.** Lives in the menu bar and records text as you copy it.
+- **Always listening.** Lives in the menu bar and records what you copy: text, images, files and videos (as references), SVG text, and Figma layers.
 - **Frequent.** Anything you copy 3+ times moves into a "Frequent" section automatically, so the address or link you keep re-copying is always on top.
 - **Pinned.** Pin anything you want to keep. "Clear history" never removes pinned items.
 - **Search.** Instant search across your whole history.
@@ -27,7 +27,7 @@ swift test          # run the unit tests
 open build/CTRL-See.app
 ```
 
-The app has no Dock icon; look for the clipboard icon in the menu bar. Use the "Launch at login" checkbox in the popup to start it automatically.
+The app has no Dock icon; look for the CtrlSee mark in the menu bar. Use the "Launch at login" checkbox in the popup to start it automatically.
 
 ## Distributing it publicly
 
@@ -36,7 +36,7 @@ The app has no Dock icon; look for the clipboard icon in the menu bar. Use the "
 ## Roadmap
 
 - Global hotkey to open the popup from anywhere
-- Images and files, with OCR so screenshots are searchable
+- OCR so screenshots are searchable (and can be checked for secrets)
 - Search by meaning ("that flight confirmation")
 - Context-aware suggestions based on the app you're in
 - Paste as plain text, URL tracking-parameter cleanup, paste queue

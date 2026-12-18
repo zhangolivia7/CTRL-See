@@ -38,6 +38,8 @@ public struct ClipItem: Codable, Identifiable, Equatable {
     public var copyCount: Int
     public var pinned: Bool
     public var sourceApp: String?
+    /// Disk space used by this item's blob and thumbnail (0 for text and file references).
+    public var bytes: Int
 
     public init(
         id: UUID = UUID(),
@@ -53,7 +55,8 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         lastCopiedAt: Date = Date(),
         copyCount: Int = 1,
         pinned: Bool = false,
-        sourceApp: String? = nil
+        sourceApp: String? = nil,
+        bytes: Int = 0
     ) {
         self.id = id
         self.kind = kind
@@ -69,11 +72,12 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         self.copyCount = copyCount
         self.pinned = pinned
         self.sourceApp = sourceApp
+        self.bytes = bytes
     }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, key, text, label, detail, blob, thumb, paths
-        case createdAt, lastCopiedAt, copyCount, pinned, sourceApp
+        case createdAt, lastCopiedAt, copyCount, pinned, sourceApp, bytes
     }
 
     /// Decodes history saved by the first version, which only had text items.
@@ -93,5 +97,6 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         copyCount = try c.decodeIfPresent(Int.self, forKey: .copyCount) ?? 1
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
         sourceApp = try c.decodeIfPresent(String.self, forKey: .sourceApp)
+        bytes = try c.decodeIfPresent(Int.self, forKey: .bytes) ?? 0
     }
 }

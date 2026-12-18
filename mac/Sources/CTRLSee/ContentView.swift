@@ -228,6 +228,9 @@ struct ContentView: View {
         HStack(spacing: 14) {
             Button("Clear history") { store.clearUnpinned() }
                 .disabled(store.history.items.allSatisfy(\.pinned))
+            Text("\(store.storageSummary) used")
+                .opacity(0.6)
+                .help("Disk space used by saved images and Figma layers")
             Spacer()
             Button {
                 store.setLaunchAtLogin(!store.launchAtLogin)

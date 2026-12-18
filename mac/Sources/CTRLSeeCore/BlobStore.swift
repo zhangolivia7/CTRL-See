@@ -37,6 +37,11 @@ public final class BlobStore {
         try? Data(contentsOf: url(for: name))
     }
 
+    public func size(of name: String) -> Int {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url(for: name).path)
+        return (attrs?[.size] as? Int) ?? 0
+    }
+
     /// Deletes every file in this folder that is not in `names`.
     /// Only ever call this on the dedicated blob folder.
     public func prune(keeping names: Set<String>) {
