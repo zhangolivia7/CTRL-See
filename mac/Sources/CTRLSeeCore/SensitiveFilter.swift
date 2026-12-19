@@ -25,6 +25,44 @@ public enum SensitiveFilter {
         return isLikelyCardNumber(trimmed)
     }
 
+    /// Text that might be a password or token but isn't certain enough to block.
+    /// These clips are still saved, but they expire quickly (see `ClipHistory.expiry`).
+    /// Kept deliberately narrow so ordinary copies never disappear.
+    public static func looksBorderline(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (8...128).contains(t.count),
+              t.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+              !t.contains("/"), !t.contains("://"),
+              !isUUID(t), !isEmailAddress(t) else { return false }
+
+        let hasLower = t.rangeOfCharacter(from: .lowercaseLetters) != nil
+        let hasUpper = t.rangeOfCharacter(from: .uppercaseLetters) != nil
+        let hasDigit = t.rangeOfCharacter(from: .decimalDigits) != nil
+        let hasSymbol = t.unicodeScalars.contains { !CharacterSet.alphanumerics.contains($0) }
+
+        // Password-shaped: all four character classes in one short token.
+        if t.count <= 64, hasLower, hasUpper, hasDigit, hasSymbol { return true }
+        // Token-shaped: long, letters and digits mixed, and not word-like.
+        return t.count >= 24 && hasDigit && (hasLower || hasUpper) && entropyPerChar(t) >= 3.8
+    }
+
+    static func isUUID(_ text: String) -> Bool {
+        UUID(uuidString: text) != nil
+    }
+
+    static func isEmailAddress(_ text: String) -> Bool {
+        guard let at = text.firstIndex(of: "@"), at != text.startIndex else { return false }
+        return text[text.index(after: at)...].contains(".")
+    }
+
+    /// Shannon entropy in bits per character; random keys score high, words score low.
+    static func entropyPerChar(_ text: String) -> Double {
+        var counts: [Character: Int] = [:]
+        for c in text { counts[c, default: 0] += 1 }
+        let n = Double(text.count)
+        return counts.values.reduce(0) { $0 - (Double($1) / n) * log2(Double($1) / n) }
+    }
+
     /// 13–19 digits (spaces/dashes allowed) that pass the Luhn checksum.
     static func isLikelyCardNumber(_ text: String) -> Bool {
         let allowed = CharacterSet(charactersIn: "0123456789 -")

@@ -10,6 +10,8 @@ final class ClipStore: ObservableObject {
     static let shared = ClipStore()
 
     @Published private(set) var history = ClipHistory()
+    /// Set briefly after a copy was skipped as a secret, so the UI can show it worked.
+    @Published private(set) var skippedAt: Date?
     @Published var launchAtLogin: Bool = (SMAppService.mainApp.status == .enabled)
 
     let blobs: BlobStore
@@ -63,19 +65,36 @@ final class ClipStore: ObservableObject {
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        HotKey.shared.register()
+    }
+
+    private func noteSkipped() {
+        let stamp = Date()
+        skippedAt = stamp
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if skippedAt == stamp { skippedAt = nil }
+        }
     }
 
     private func poll() {
+        if history.purgeExpired() { save() }
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
 
         let types = Set((pasteboard.types ?? []).map(\.rawValue))
-        guard types.isDisjoint(with: skippedTypes) else { return }
+        guard types.isDisjoint(with: skippedTypes) else {
+            if types.contains("org.nspasteboard.ConcealedType") || types.contains("com.agilebits.onepassword") {
+                noteSkipped()
+            }
+            return
+        }
 
         let front = NSWorkspace.shared.frontmostApplication
         if let bundleID = front?.bundleIdentifier,
            ignoredAppPrefixes.contains(where: { bundleID.hasPrefix($0) }) {
+            noteSkipped()
             return
         }
 
@@ -86,6 +105,7 @@ final class ClipStore: ObservableObject {
     private func handle(_ capture: Capture, source: String?) {
         switch capture {
         case .text(let text):
+            if SensitiveFilter.looksSensitive(text) { noteSkipped(); return }
             if history.record(text, sourceApp: source) { save() }
 
         case .image(let png, let width, let height):
@@ -188,6 +208,11 @@ final class ClipStore: ObservableObject {
         save()
     }
 
+    func keep(_ item: ClipItem) {
+        history.keep(item.id)
+        save()
+    }
+
     func remove(_ item: ClipItem) {
         history.remove(item.id)
         save()
@@ -265,6 +290,7 @@ final class ClipStore: ObservableObject {
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder.iso.decode(ClipHistory.self, from: data) else { return }
         history = decoded
+        history.purgeExpired()
         history.backfillBytes { [blobs] in blobs.size(of: $0) }
         history.trimBytes()
         save()
