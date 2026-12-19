@@ -12,8 +12,21 @@ struct CTRLSeeApp: App {
             ContentView()
                 .environmentObject(ClipStore.shared)
         } label: {
-            Image(nsImage: MenuBarGlyph.image)
+            MenuBarLabel()
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu bar icon. Flashes a lock for a moment when a copy was skipped as a secret.
+private struct MenuBarLabel: View {
+    @ObservedObject private var store = ClipStore.shared
+
+    var body: some View {
+        if store.skippedAt != nil {
+            Image(systemName: "lock.fill")
+        } else {
+            Image(nsImage: MenuBarGlyph.image)
+        }
     }
 }

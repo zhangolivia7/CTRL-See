@@ -40,6 +40,11 @@ public struct ClipItem: Codable, Identifiable, Equatable {
     public var sourceApp: String?
     /// Disk space used by this item's blob and thumbnail (0 for text and file references).
     public var bytes: Int
+    /// Set for clips that might be secrets: they are removed at this time unless pinned.
+    public var expiresAt: Date?
+
+    /// True while this clip is treated as a possible secret (masked, and about to expire).
+    public var isSecret: Bool { expiresAt != nil }
 
     public init(
         id: UUID = UUID(),
@@ -56,7 +61,8 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         copyCount: Int = 1,
         pinned: Bool = false,
         sourceApp: String? = nil,
-        bytes: Int = 0
+        bytes: Int = 0,
+        expiresAt: Date? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -73,11 +79,12 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         self.pinned = pinned
         self.sourceApp = sourceApp
         self.bytes = bytes
+        self.expiresAt = expiresAt
     }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, key, text, label, detail, blob, thumb, paths
-        case createdAt, lastCopiedAt, copyCount, pinned, sourceApp, bytes
+        case createdAt, lastCopiedAt, copyCount, pinned, sourceApp, bytes, expiresAt
     }
 
     /// Decodes history saved by the first version, which only had text items.
@@ -98,5 +105,6 @@ public struct ClipItem: Codable, Identifiable, Equatable {
         pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
         sourceApp = try c.decodeIfPresent(String.self, forKey: .sourceApp)
         bytes = try c.decodeIfPresent(Int.self, forKey: .bytes) ?? 0
+        expiresAt = try c.decodeIfPresent(Date.self, forKey: .expiresAt)
     }
 }

@@ -203,3 +203,67 @@ private extension ClipItem {
         return copy
     }
 }
+
+final class SecretAwarenessTests: XCTestCase {
+    func testPasswordShapedTextIsBorderline() {
+        XCTAssertTrue(SensitiveFilter.looksBorderline("Tr0ub4dor&3xQ"))
+        XCTAssertTrue(SensitiveFilter.looksBorderline("kX9fQ2vLmZ8rT4wB7nC1pD6sY3hJ5aGe"))
+    }
+
+    func testOrdinaryCopiesAreNotBorderline() {
+        for text in ["hello world", "Hello123", "olivia@example.com", "https://example.com/a?b=C1d2",
+                     "123e4567-e89b-12d3-a456-426614174000", "/Users/olivia/Documents/Report-2026.pdf",
+                     "The quick brown fox", "internationalization"] {
+            XCTAssertFalse(SensitiveFilter.looksBorderline(text), text)
+        }
+    }
+
+    func testBorderlineClipExpiresButNormalClipStays() {
+        var history = ClipHistory()
+        history.expiry = 60
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        history.record("Tr0ub4dor&3xQ", now: t0)
+        history.record("remember to buy milk", now: t0)
+        XCTAssertFalse(history.purgeExpired(now: t0.addingTimeInterval(59)))
+        XCTAssertTrue(history.purgeExpired(now: t0.addingTimeInterval(61)))
+        XCTAssertEqual(history.items.map(\.text), ["remember to buy milk"])
+    }
+
+    func testPinningKeepsABorderlineClip() {
+        var history = ClipHistory()
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        history.record("Tr0ub4dor&3xQ", now: t0)
+        history.togglePin(history.items[0].id)
+        history.purgeExpired(now: t0.addingTimeInterval(10_000))
+        XCTAssertEqual(history.items.count, 1)
+    }
+
+    func testCopyingAgainExtendsTheTimer() {
+        var history = ClipHistory()
+        history.expiry = 60
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        history.record("Tr0ub4dor&3xQ", now: t0)
+        history.record("Tr0ub4dor&3xQ", now: t0.addingTimeInterval(50))
+        XCTAssertFalse(history.purgeExpired(now: t0.addingTimeInterval(100)))
+    }
+}
+
+final class KeepSecretTests: XCTestCase {
+    func testKeepStopsTheExpiryAndUnmasks() {
+        var history = ClipHistory()
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        history.record("Tr0ub4dor&3xQ", now: t0)
+        XCTAssertTrue(history.items[0].isSecret)
+        history.keep(history.items[0].id)
+        XCTAssertFalse(history.items[0].isSecret)
+        history.purgeExpired(now: t0.addingTimeInterval(10_000))
+        XCTAssertEqual(history.items.count, 1)
+    }
+
+    func testPossibleSecretsAreNotSearchableOrFrequent() {
+        var history = ClipHistory()
+        for _ in 0..<4 { history.record("Tr0ub4dor&3xQ") }
+        XCTAssertTrue(history.search("Tr0ub").isEmpty)
+        XCTAssertTrue(history.frequent.isEmpty)
+    }
+}

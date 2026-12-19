@@ -38,6 +38,7 @@ struct ContentView: View {
     @State private var query = ""
     @State private var filter: KindFilter = .all
     @State private var flash: Flash?
+    @FocusState private var searchFocused: Bool
 
     private var history: ClipHistory {
         filter == .all ? store.history : store.history.filtered(filter.kinds)
@@ -54,6 +55,10 @@ struct ContentView: View {
         .background(Brand.paper)
         .foregroundStyle(Brand.ink)
         .overlay(Rectangle().stroke(Brand.ink, lineWidth: 1))
+        // Start typing to search as soon as the popup opens (e.g. from the hotkey).
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            searchFocused = true
+        }
     }
 
     // MARK: - Header
@@ -68,9 +73,15 @@ struct ContentView: View {
                     .font(heavy(29))
                     .tracking(-2.2)
                 Spacer()
-                Text("Clipboard history")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Brand.muted)
+                Group {
+                    if store.skippedAt != nil {
+                        Text("🔒 Skipped a secret").foregroundStyle(Brand.orange)
+                    } else {
+                        Text("Clipboard history · \(HotKey.display)")
+                    }
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Brand.muted)
             }
             HStack(spacing: 6) {
                 searchField
@@ -88,6 +99,7 @@ struct ContentView: View {
             TextField("Find a clip…", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
+                .focused($searchFocused)
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark") }
                     .buttonStyle(.plain)
@@ -299,6 +311,11 @@ enum ClipPresentation {
         }
     }
 
+    /// Asterisks standing in for a possible secret. Length is capped so it doesn't hint at the real one.
+    static func mask(_ item: ClipItem) -> String {
+        String(repeating: "*", count: min(max(item.text.count, 8), 16))
+    }
+
     static func symbol(_ kind: ClipKind) -> String {
         switch kind {
         case .text: return "textformat"
@@ -318,6 +335,10 @@ private struct ClipRow: View {
 
     @State private var hovering = false
     @State private var expanded = false
+    @State private var revealed = false
+
+    /// Possible secrets show as asterisks until the person reveals them.
+    private var masked: Bool { item.isSecret && !revealed }
 
     private var rich: Bool { item.kind == .image || item.kind == .vector || item.kind == .design }
 
@@ -327,8 +348,8 @@ private struct ClipRow: View {
                 HStack(spacing: 10) {
                     thumb
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ClipPresentation.title(item))
-                            .font(.system(size: 13, weight: .bold))
+                        Text(masked ? ClipPresentation.mask(item) : ClipPresentation.title(item))
+                            .font(masked ? .system(size: 13, weight: .bold, design: .monospaced) : .system(size: 13, weight: .bold))
                             .lineLimit(item.kind == .text ? 2 : 1)
                             .multilineTextAlignment(.leading)
                         metaLine
@@ -350,7 +371,28 @@ private struct ClipRow: View {
         .overlay(alignment: .leading) {
             if hovering { Rectangle().fill(Brand.orange).frame(width: 3) }
         }
-        .onHover { hovering = $0 }
+        .onHover { inside in
+            hovering = inside
+            if !inside { revealed = false }
+        }
+    }
+
+    /// Reveal / Keep for a possible secret. Lives inside the row, so moving the
+    /// mouse onto it never leaves the row and the buttons can't disappear.
+    private var secretActions: some View {
+        HStack(spacing: 12) {
+            Button { revealed.toggle() } label: {
+                Label(revealed ? "Hide" : "Reveal", systemImage: revealed ? "eye.slash" : "eye")
+            }
+            .help(revealed ? "Hide it again" : "Show the real text")
+            Button { store.keep(item) } label: {
+                Label("Keep", systemImage: "checkmark")
+            }
+            .help("Not a secret: stop it clearing and show it normally")
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 12, weight: .bold))
+        .foregroundStyle(Brand.orange)
     }
 
     // MARK: Thumbnail and preview
@@ -414,8 +456,16 @@ private struct ClipRow: View {
                 Text(flash.ok ? "Copied!" : "Not available anymore")
                     .fontWeight(.bold)
                     .foregroundStyle(flash.ok ? Brand.orange : Color.red)
+            } else if item.isSecret && hovering {
+                secretActions
             } else if filesMissing {
                 Text("File moved or deleted").foregroundStyle(Brand.orange)
+            } else if let expires = item.expiresAt, !item.pinned {
+                Text("Might be a secret").foregroundStyle(Brand.orange)
+                dot
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text("clears in \(max(0, Int(expires.timeIntervalSince(context.date).rounded(.up))))s")
+                }
             } else {
                 if let detail = item.detail, item.kind == .files { Text(detail); dot }
                 if let app = item.sourceApp { Text(app); dot }
